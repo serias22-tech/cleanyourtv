@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAIN_ACTIVITY = ROOT / "launcher" / "app" / "src" / "main" / "java" / "com" / "gathin" / "tvhome" / "MainActivity.java"
 STRINGS = ROOT / "launcher" / "app" / "src" / "main" / "res" / "values" / "strings.xml"
+APP_MANAGER_STRINGS = STRINGS.with_name("app_manager.xml")
 GUIDE = ROOT / "docs" / "launcher.md"
 VENDOR_NOTE = ROOT / "docs" / "devices" / "xiaomi-mitv-mteq0" / "xiaomi-mitv-mteq0.md"
 
@@ -78,7 +79,7 @@ def settings_block(text):
 class SettingsMenuDocumentedTest(unittest.TestCase):
     def setUp(self):
         self.body = method_body(MAIN_ACTIVITY.read_text(encoding="utf-8"))
-        self.xml = STRINGS.read_text(encoding="utf-8")
+        self.xml = STRINGS.read_text(encoding="utf-8") + "\n" + APP_MANAGER_STRINGS.read_text(encoding="utf-8")
         self.block = settings_block(GUIDE.read_text(encoding="utf-8"))
 
     def test_the_menu_still_offers_the_vendor_settings_app(self):
@@ -125,10 +126,10 @@ class MenuReaderTest(unittest.TestCase):
         self.assertEqual(menu_rows(body), [])
 
     def test_the_real_menu_is_read(self):
-        # Six rows today: launcher settings, native settings, module cards, dock edit, reorder, restart.
+        # Eight rows in the NIKAI fork, including App Manager and Recent.
         body = method_body(MAIN_ACTIVITY.read_text(encoding="utf-8"))
         self.assertEqual(menu_rows(body),
-                         ["launcher_settings", "native_settings", "module_cards", "dock_edit", "reorder",
+                         ["launcher_settings", "native_settings", "am_title", "am_recent", "module_cards", "dock_edit", "reorder",
                           "power_menu"])
 
     def test_a_row_with_no_string_is_reported(self):
