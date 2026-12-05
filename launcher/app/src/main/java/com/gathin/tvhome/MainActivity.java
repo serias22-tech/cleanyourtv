@@ -3735,7 +3735,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             status.setVisibility(View.VISIBLE);
         }
         addInputRow(rows, popup, R.drawable.ic_apps, getString(R.string.am_title), -1, () -> startActivity(AppManagerActivity.intent(this, null, false)));
-        addInputRow(rows, popup, R.drawable.ic_apps, getString(R.string.am_recent), -1, () -> startActivity(AppManagerActivity.intent(this, null, true)));
         addInputRow(rows, popup, R.drawable.ic_swap_vert, getString(R.string.reorder), -1, this::toggleReorder);
         if (launcherSettingsButton) {
             addInputRow(rows, popup, R.drawable.ic_home_settings_pill, getString(R.string.launcher_settings), -1,
@@ -3768,7 +3767,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             });
         }
         addSettingsMenuRow(rows, popup, R.string.am_title, () -> startActivity(AppManagerActivity.intent(this, null, false)));
-        addSettingsMenuRow(rows, popup, R.string.am_recent, () -> startActivity(AppManagerActivity.intent(this, null, true)));
         if (moduleCards) addSettingsMenuRow(rows, popup, R.string.module_cards, this::showModuleCards);
         if (dockRow) addSettingsMenuRow(rows, popup, R.string.dock_edit, this::startDockEdit);
         addSettingsMenuRow(rows, popup, R.string.reorder, this::toggleReorder);
