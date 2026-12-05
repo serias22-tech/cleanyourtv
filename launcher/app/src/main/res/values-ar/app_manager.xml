@@ -43,4 +43,19 @@
     <string name="am_permission_confirm">تغيير الصلاحية المحددة؟ قد يفقد التطبيق بعض الوظائف.</string>
     <string name="am_split">لا يدعم استخراج الحزم المجزأة؛ استخراج الملف الأساسي وحده غير كامل.</string>
     <string name="am_exported">تم استخراج APK</string>
+    <string name="am_pin_hint">أدخل 6 أرقام</string>
+    <string name="am_pin_repeat">أعد إدخال الرمز</string>
+    <string name="am_pin_setup">تعيين رمز إدارة التطبيقات</string>
+    <string name="am_pin_setup_hint">اختر رمزاً خاصاً من ستة أرقام. لا يوجد رمز افتراضي.</string>
+    <string name="am_pin_enter">إدارة التطبيقات مقفلة</string>
+    <string name="am_pin_enter_hint">أدخل الرمز لإدارة التطبيقات.</string>
+    <string name="am_pin_mismatch">الرمزان غير متطابقين</string>
+    <string name="am_pin_wrong">الرمز غير صحيح</string>
+    <string name="am_pin_wait">محاولات كثيرة. حاول بعد 30 ثانية.</string>
+    <string name="am_media">الوسائط</string>
+    <string name="am_media_hint">جلسات الوسائط النشطة (ليست قائمة العمليات)</string>
+    <string name="am_media_access">الوصول للوسائط غير متاح. يتطلب إذناً اختيارياً لمستمع الإشعارات.</string>
+    <string name="am_media_pause">إيقاف مؤقت للوسائط</string>
+    <string name="am_media_stop">إيقاف الوسائط</string>
+    <string name="am_media_requested">أرسل أمر التحكم؛ يحدد المشغل الاستجابة</string>
 </resources>

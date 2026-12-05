@@ -8,6 +8,10 @@ import android.app.usage.StorageStatsManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.ComponentName;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
@@ -46,6 +50,8 @@ public final class AppManagerActivity extends Activity {
     private int mode;
     private String exportPackage;
     private static final int EXPORT = 42;
+    private boolean unlocked;
+    private final List<MediaController> sessions = new ArrayList<>();
 
     static Intent intent(Context ctx, String pkg, boolean recent) {
         return new Intent(ctx, AppManagerActivity.class).putExtra("pkg", pkg).putExtra("recent", recent);
@@ -68,6 +74,7 @@ public final class AppManagerActivity extends Activity {
         Button users = button(bar, R.string.am_users, () -> switchMode(0));
         button(bar, R.string.am_recent, () -> switchMode(1));
         button(bar, R.string.am_system, () -> switchMode(2));
+        button(bar, R.string.am_media, () -> switchMode(3));
         bulk = button(bar, R.string.am_close_all, this::closeAll);
         button(bar, R.string.am_refresh, this::refresh);
         page.addView(bar);
@@ -88,13 +95,65 @@ public final class AppManagerActivity extends Activity {
         list.setOnItemClickListener((parent, view, position, id) -> {
             if (position < visible.size()) details(visible.get(position).packageName);
         });
-        refresh();
-        users.requestFocus();
-        String pkg = getIntent().getStringExtra("pkg");
-        if (state == null && pkg != null) details(pkg);
+        page.setVisibility(View.INVISIBLE);
+        AppManagerPin.authenticate(this, () -> {
+            unlocked = true;
+            page.setVisibility(View.VISIBLE);
+            refresh();
+            users.requestFocus();
+            String pkg = getIntent().getStringExtra("pkg");
+            if (state == null && pkg != null) details(pkg);
+        });
     }
 
-    @Override protected void onResume() { super.onResume(); if (list != null) refresh(); }
+    @Override protected void onResume() { super.onResume(); if (list != null && unlocked) refresh(); }
+    @Override protected void onStop() {
+        super.onStop();
+        // Leaving the manager locks it again; allow an explicitly requested APK save to return.
+        if (exportPackage == null) finish();
+    }
+
+    private boolean readSessions() {
+        sessions.clear();
+        try {
+            MediaSessionManager manager = getSystemService(MediaSessionManager.class);
+            if (manager == null) return false;
+            sessions.addAll(manager.getActiveSessions(new ComponentName(this, GuardRevival.class)));
+            return true;
+        } catch (RuntimeException e) { return false; }
+    }
+
+    private MediaController media(String pkg) {
+        for (MediaController controller : sessions)
+            if (pkg.equals(controller.getPackageName())) return controller;
+        return null;
+    }
+
+    private long mediaActions(String pkg) {
+        MediaController controller = media(pkg);
+        try {
+            PlaybackState state = controller == null ? null : controller.getPlaybackState();
+            return state == null ? 0L : state.getActions();
+        } catch (RuntimeException e) { return 0L; }
+    }
+
+    private void mediaAction(String pkg, boolean stop) {
+        ApplicationInfo app = lookup(pkg);
+        if (!unlocked || app == null || !manageable(app) || !readSessions()) {
+            toast(R.string.am_unavailable); return;
+        }
+        long action = stop ? PlaybackState.ACTION_STOP : PlaybackState.ACTION_PAUSE;
+        MediaController controller = media(pkg);
+        if (controller == null || (mediaActions(pkg) & action) == 0) {
+            toast(R.string.am_unavailable); return;
+        }
+        try {
+            if (stop) controller.getTransportControls().stop();
+            else controller.getTransportControls().pause();
+            toast(R.string.am_media_requested);
+            list.postDelayed(() -> { if (!isFinishing()) refresh(); }, 750);
+        } catch (RuntimeException e) { toast(R.string.am_unavailable); }
+    }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out); out.putString("export", exportPackage);
     }
@@ -115,14 +174,17 @@ public final class AppManagerActivity extends Activity {
     }
     private String label(ApplicationInfo a) { return String.valueOf(a.loadLabel(getPackageManager())); }
     private void refresh() {
-        if (list == null) return;
-        heading.setText(mode == 1 ? R.string.am_recent_hint : mode == 2 ? R.string.am_system_hint : R.string.am_title);
+        if (list == null || !unlocked) return;
+        boolean mediaReady = mode != 3 || readSessions();
+        heading.setText(mode == 3 ? (mediaReady ? R.string.am_media_hint : R.string.am_media_access)
+                : mode == 1 ? R.string.am_recent_hint : mode == 2 ? R.string.am_system_hint : R.string.am_title);
         bulk.setVisibility(mode == 1 ? View.VISIBLE : View.GONE);
         String q = search.getText().toString().toLowerCase(Locale.ROOT);
         visible.clear();
         for (ApplicationInfo a : getPackageManager().getInstalledApplications(0)) {
             if (mode == 2 ? manageable(a) : !manageable(a)) continue;
             if (mode == 1 && LastOpened.get(this, a.packageName) == 0) continue;
+            if (mode == 3 && (!mediaReady || media(a.packageName) == null)) continue;
             if (!q.isEmpty() && !(label(a) + " " + a.packageName).toLowerCase(Locale.ROOT).contains(q)) continue;
             visible.add(a);
         }
@@ -200,10 +262,17 @@ public final class AppManagerActivity extends Activity {
             catch (RuntimeException e) { toast(R.string.am_unavailable); }
         });
         Intent nativeInfo = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
-        if (nativeInfo.resolveActivity(getPackageManager()) != null)
+        if (manageable(a) && nativeInfo.resolveActivity(getPackageManager()) != null)
             add(names, actions, R.string.am_native, () -> launch(nativeInfo));
         add(names, actions, R.string.am_permissions, () -> permissions(a));
         if (manageable(a)) {
+            if (readSessions()) {
+                long actionsSupported = mediaActions(pkg);
+                if ((actionsSupported & PlaybackState.ACTION_PAUSE) != 0)
+                    add(names, actions, R.string.am_media_pause, () -> mediaAction(pkg, false));
+                if ((actionsSupported & PlaybackState.ACTION_STOP) != 0)
+                    add(names, actions, R.string.am_media_stop, () -> mediaAction(pkg, true));
+            }
             add(names, actions, R.string.am_close, () -> closeBackground(pkg));
             add(names, actions, R.string.am_force, () -> confirm(R.string.am_force, R.string.am_force_confirm,
                     () -> copyCommand("am force-stop --user 0 " + pkg)));

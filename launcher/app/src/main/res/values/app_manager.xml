@@ -43,4 +43,19 @@
     <string name="am_permission_confirm">Change the selected runtime permission? The app may stop or lose functionality.</string>
     <string name="am_split">Split APK export is not supported; exporting only the base APK would be incomplete.</string>
     <string name="am_exported">APK exported</string>
+    <string name="am_pin_hint">Enter 6 digits</string>
+    <string name="am_pin_repeat">Repeat PIN</string>
+    <string name="am_pin_setup">Set App Manager PIN</string>
+    <string name="am_pin_setup_hint">Choose a private six-digit PIN. No default PIN.</string>
+    <string name="am_pin_enter">App Manager locked</string>
+    <string name="am_pin_enter_hint">Enter your PIN to manage apps.</string>
+    <string name="am_pin_mismatch">PINs do not match</string>
+    <string name="am_pin_wrong">Incorrect PIN</string>
+    <string name="am_pin_wait">Too many attempts. Try again after 30 seconds.</string>
+    <string name="am_media">Media</string>
+    <string name="am_media_hint">Active media sessions (not a process list)</string>
+    <string name="am_media_access">Media access unavailable. Optional notification-listener approval required.</string>
+    <string name="am_media_pause">Pause media</string>
+    <string name="am_media_stop">Stop media</string>
+    <string name="am_media_requested">Media command sent; the player decides whether to respond</string>
 </resources>
