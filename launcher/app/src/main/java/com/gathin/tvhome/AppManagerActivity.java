@@ -9,6 +9,10 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.ComponentName;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.util.Log;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
@@ -47,6 +51,7 @@ public final class AppManagerActivity extends Activity {
     private EditText search;
     private TextView heading;
     private Button bulk;
+    private final Button[] tabs = new Button[4];
     private int mode;
     private String exportPackage;
     private static final int EXPORT = 42;
@@ -71,10 +76,10 @@ public final class AppManagerActivity extends Activity {
         heading.setTextSize(20);
         page.addView(heading);
         LinearLayout bar = new LinearLayout(this);
-        Button users = button(bar, R.string.am_users, () -> switchMode(0));
-        button(bar, R.string.am_recent, () -> switchMode(1));
-        button(bar, R.string.am_system, () -> switchMode(2));
-        button(bar, R.string.am_media, () -> switchMode(3));
+        tabs[0] = button(bar, R.string.am_users, () -> switchMode(0));
+        tabs[1] = button(bar, R.string.am_recent, () -> switchMode(1));
+        tabs[2] = button(bar, R.string.am_system, () -> switchMode(2));
+        tabs[3] = button(bar, R.string.am_media, () -> switchMode(3));
         bulk = button(bar, R.string.am_close_all, this::closeAll);
         button(bar, R.string.am_refresh, this::refresh);
         page.addView(bar);
@@ -85,6 +90,7 @@ public final class AppManagerActivity extends Activity {
         search.setHint(R.string.am_search);
         page.addView(search);
         list = new ListView(this);
+        styleList(list);
         page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
         search.addTextChangedListener(new TextWatcher() {
@@ -100,7 +106,7 @@ public final class AppManagerActivity extends Activity {
             unlocked = true;
             page.setVisibility(View.VISIBLE);
             refresh();
-            users.requestFocus();
+            tabs[mode].requestFocus();
             String pkg = getIntent().getStringExtra("pkg");
             if (state == null && pkg != null) details(pkg);
         });
@@ -120,7 +126,11 @@ public final class AppManagerActivity extends Activity {
             if (manager == null) return false;
             sessions.addAll(manager.getActiveSessions(new ComponentName(this, GuardRevival.class)));
             return true;
-        } catch (RuntimeException e) { return false; }
+        } catch (RuntimeException e) {
+            // Keep access failures distinguishable from an empty, authorized session list.
+            Log.w("NikaiAppManager", "Media session query failed: " + e.getClass().getSimpleName());
+            return false;
+        }
     }
 
     private MediaController media(String pkg) {
@@ -158,14 +168,69 @@ public final class AppManagerActivity extends Activity {
         super.onSaveInstanceState(out); out.putString("export", exportPackage);
     }
 
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable outline(int fill, int stroke, int width) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fill); d.setCornerRadius(dp(6));
+        d.setStroke(dp(width), stroke);
+        return d;
+    }
+
+    private void styleButton(Button b) {
+        int[] focused = {android.R.attr.state_focused};
+        int[] pressed = {android.R.attr.state_pressed};
+        int[] selected = {android.R.attr.state_selected};
+        int[] normal = {};
+        StateListDrawable bg = new StateListDrawable();
+        bg.addState(focused, outline(0xffffffff, 0xff53bfff, 3));
+        bg.addState(pressed, outline(0xffffffff, 0xff53bfff, 3));
+        bg.addState(selected, outline(0xff245fc2, 0xff8db9ff, 2));
+        bg.addState(normal, outline(0xff263a5b, 0xff536580, 1));
+        b.setBackgroundTintList(null);
+        b.setBackground(bg);
+        b.setDefaultFocusHighlightEnabled(false);
+        b.setTextColor(new ColorStateList(new int[][]{focused, pressed, normal},
+                new int[]{0xff102344, 0xff102344, 0xffffffff}));
+    }
+
+    private void styleList(ListView target) {
+        target.setSelector(outline(0xff245fc2, 0xffa0dcff, 3));
+        target.setDrawSelectorOnTop(false);
+        target.setDefaultFocusHighlightEnabled(false);
+    }
+
+    private AlertDialog.Builder managerDialog() {
+        return new AlertDialog.Builder(this) {
+            @Override public AlertDialog show() {
+                AlertDialog d = super.show();
+                if (d.getListView() != null) styleList(d.getListView());
+                for (int which : new int[]{AlertDialog.BUTTON_POSITIVE,
+                        AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
+                    Button b = d.getButton(which);
+                    if (b != null) styleButton(b);
+                }
+                return d;
+            }
+        };
+    }
+
     private Button button(LinearLayout bar, int id, Runnable action) {
         Button b = new Button(this);
         b.setText(id); b.setAllCaps(false); b.setFocusable(true);
+        b.setMinWidth(0); b.setMinimumWidth(0);
+        b.setPadding(dp(4), dp(8), dp(4), dp(8));
+        styleButton(b);
         b.setOnClickListener(v -> action.run());
-        bar.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+        params.setMargins(dp(3), dp(4), dp(3), dp(4));
+        bar.addView(b, params);
         return b;
     }
-    private void switchMode(int value) { mode = value; refresh(); list.requestFocus(); }
+    // Keep focus on the selected tab; Down enters the search/list naturally.
+    private void switchMode(int value) { mode = value; refresh(); tabs[mode].requestFocus(); }
     private boolean system(ApplicationInfo a) {
         return (a.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
     }
@@ -178,6 +243,7 @@ public final class AppManagerActivity extends Activity {
         boolean mediaReady = mode != 3 || readSessions();
         heading.setText(mode == 3 ? (mediaReady ? R.string.am_media_hint : R.string.am_media_access)
                 : mode == 1 ? R.string.am_recent_hint : mode == 2 ? R.string.am_system_hint : R.string.am_title);
+        for (int i = 0; i < tabs.length; i++) tabs[i].setSelected(i == mode);
         bulk.setVisibility(mode == 1 ? View.VISIBLE : View.GONE);
         String q = search.getText().toString().toLowerCase(Locale.ROOT);
         visible.clear();
@@ -202,11 +268,11 @@ public final class AppManagerActivity extends Activity {
     }
     private void toast(int res) { Toast.makeText(this, res, Toast.LENGTH_LONG).show(); }
     private void confirm(int title, int message, Runnable action) {
-        new AlertDialog.Builder(this).setTitle(title).setMessage(message)
+        managerDialog().setTitle(title).setMessage(message)
                 .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, (d,w) -> action.run()).show();
     }
     private void copyCommand(String command) {
-        new AlertDialog.Builder(this).setTitle(R.string.am_adb_title)
+        managerDialog().setTitle(R.string.am_adb_title)
                 .setMessage(getString(R.string.am_adb_hint) + "\n\n" + command)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(android.R.string.copy, (d,w) -> {
@@ -278,7 +344,7 @@ public final class AppManagerActivity extends Activity {
                     () -> copyCommand("am force-stop --user 0 " + pkg)));
             add(names, actions, R.string.am_cache, () -> {
                 if (nativeInfo.resolveActivity(getPackageManager()) != null) launch(nativeInfo);
-                else new AlertDialog.Builder(this).setMessage(R.string.am_cache_limit)
+                else managerDialog().setMessage(R.string.am_cache_limit)
                         .setPositiveButton(android.R.string.ok, null).show();
             });
             add(names, actions, R.string.am_clear, () -> confirm(R.string.am_clear, R.string.am_data_confirm,
@@ -290,7 +356,7 @@ public final class AppManagerActivity extends Activity {
             add(names, actions, R.string.am_remove, () -> confirm(R.string.am_remove, R.string.am_remove_confirm,
                     () -> launch(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg)))));
         }
-        new AlertDialog.Builder(this).setTitle(label(a) + (manageable(a) ? "" : " • " + getString(R.string.am_protected)))
+        managerDialog().setTitle(label(a) + (manageable(a) ? "" : " • " + getString(R.string.am_protected)))
                 .setItems(names.toArray(new String[0]), (d, which) -> actions.get(which).run())
                 .setNegativeButton(android.R.string.cancel, null).show();
     }
@@ -317,7 +383,7 @@ public final class AppManagerActivity extends Activity {
                 stats = true;
             }
         } catch (Exception ignored) {}
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(label(a))
+        AlertDialog.Builder dialog = managerDialog().setTitle(label(a))
                 .setMessage(body + (stats ? "" : "\n\n" + getString(R.string.am_stats_limit)))
                 .setPositiveButton(android.R.string.ok, null);
         if (!stats) dialog.setNeutralButton(R.string.am_adb_title, (d,w) ->
@@ -333,7 +399,7 @@ public final class AppManagerActivity extends Activity {
                 boolean granted = (p.requestedPermissionsFlags[i] & PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0;
                 rows[i] = (granted ? "✓ " : "— ") + p.requestedPermissions[i];
             }
-            new AlertDialog.Builder(this).setTitle(R.string.am_permissions).setItems(rows, (d,w) -> {
+            managerDialog().setTitle(R.string.am_permissions).setItems(rows, (d,w) -> {
                 String perm = p.requestedPermissions[w];
                 if (!manageable(a) || !perm.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+")) return;
                 try {
