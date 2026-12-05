@@ -58,4 +58,10 @@
     <string name="am_media_pause">Pause media</string>
     <string name="am_media_stop">Stop media</string>
     <string name="am_media_requested">Media command sent; the player decides whether to respond</string>
+    <string name="am_current_pause">Pause current</string>
+    <string name="am_current_play">Play current</string>
+    <string name="am_current_stop">Stop current</string>
+    <string name="am_media_fallback">Media list unavailable. Control the current player using system media keys; the app is not identified.</string>
+    <string name="am_bulk_force">Force stop (ADB)</string>
+    <string name="am_bulk_force_confirm">Show commands for eligible listed apps only? Background work may stop. VLC, ADM and Downloader remain excluded.</string>
 </resources>
