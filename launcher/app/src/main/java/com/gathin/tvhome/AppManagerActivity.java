@@ -305,7 +305,7 @@ public final class AppManagerActivity extends Activity {
                             add(rows, actions, R.string.am_unknown_install, () -> unknownInstall(current));
                         continue;
                     }
-                    if (!perm.matches("[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z0-9_]+)+")) continue;
+                    if (!perm.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+")) continue;
                     PermissionInfo pi;
                     try { pi = getPackageManager().getPermissionInfo(perm, 0); }
                     catch (PackageManager.NameNotFoundException ignored) { continue; }
