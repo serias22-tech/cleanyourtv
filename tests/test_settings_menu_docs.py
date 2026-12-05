@@ -126,10 +126,10 @@ class MenuReaderTest(unittest.TestCase):
         self.assertEqual(menu_rows(body), [])
 
     def test_the_real_menu_is_read(self):
-        # Eight rows in the NIKAI fork, including App Manager and Recent.
+        # Seven rows in the NIKAI fork, including App Manager.
         body = method_body(MAIN_ACTIVITY.read_text(encoding="utf-8"))
         self.assertEqual(menu_rows(body),
-                         ["launcher_settings", "native_settings", "am_title", "am_recent", "module_cards", "dock_edit", "reorder",
+                         ["launcher_settings", "native_settings", "am_title", "module_cards", "dock_edit", "reorder",
                           "power_menu"])
 
     def test_a_row_with_no_string_is_reported(self):
