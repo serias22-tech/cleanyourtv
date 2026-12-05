@@ -21,11 +21,20 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
         with:
           packages: platforms;android-34 build-tools;34.0.0
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       - name: Build and test APK
         working-directory: launcher
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease > "$RUNNER_TEMP/gradle-build.log" 2>&1; then
+              cat "$RUNNER_TEMP/gradle-build.log"
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/gradle-build.log"
+            if ! grep -q '429.*Too Many Requests' "$RUNNER_TEMP/gradle-build.log" || [ "$attempt" = 3 ]; then exit 1; fi
+            sleep $((attempt * 60))
+          done
       - name: Stage APK for signing
         run: |
           test -f launcher/app/build/outputs/apk/release/app-release.apk
