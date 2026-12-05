@@ -56,6 +56,7 @@ Click **Settings** for the TV's own settings. Hold OK on it for its menu:
 - **Native settings**, where the TV ships a settings app of its own beside Android's - Xiaomi China,
   TCL/FFALCON and Fire OS are in `settings_fallback_components` - because that app holds pages
   Android's has no row for, such as Xiaomi's Account & Security with the ADB switch.
+- **App Manager**: inspect installed user apps, storage statistics and permissions, request background closure or open the system uninstall confirmation. The list refreshes on entry and return. Close all excludes VLC, ADM, Downloader and protected system apps. Force stop, clear data and permission changes display manual ADB commands rather than execute them. Install unknown apps is offered only for eligible apps declaring the installer permission; the native settings page is preferred where available. Cache-only clearing needs a native app info page; Android may keep services running.
 - **Module cards**, with `module_cards`.
 - **Edit dock**, with `dock_row`.
 - **Reorder apps**: OK picks an app up, the arrows move it, Back places it, and Back again finishes.
@@ -66,7 +67,7 @@ Click **Settings** for the TV's own settings. Hold OK on it for its menu:
 **The tile menu.** With `tile_menu` (on by default since 3.3), holding OK on a tile - or pressing the
 remote's Menu key - opens a small menu: **Add to dock** on a tile outside the dock, **Replace with
 another app** on one already in it (both with `dock_row`), then **Move**, **Remove from Home** (with the
-app library) and **App info** where the firmware has that page. Add to dock asks for a dock place and
+app library) and **App info**, which opens the native page when available or the NIKAI App Manager otherwise. Add to dock asks for a dock place and
 swaps the app into it; Replace asks for the app instead, and the two swap places. Back goes a step back,
 and from the first step it leaves the menu. An empty dock place has no menu.
 
