@@ -58,10 +58,6 @@
     <string name="am_media_pause">إيقاف مؤقت للوسائط</string>
     <string name="am_media_stop">إيقاف الوسائط</string>
     <string name="am_media_requested">أرسل أمر التحكم؛ يحدد المشغل الاستجابة</string>
-    <string name="am_current_pause">إيقاف مؤقت</string>
-    <string name="am_current_play">استئناف</string>
-    <string name="am_current_stop">إيقاف التشغيل</string>
-    <string name="am_media_fallback">قائمة الوسائط غير متاحة. تحكم بالمشغل الحالي عبر أزرار النظام دون تحديد اسم التطبيق.</string>
     <string name="am_bulk_force">إيقاف إجباري (ADB)</string>
     <string name="am_bulk_force_confirm">عرض أوامر التطبيقات المسموح بها في القائمة فقط؟ قد تتوقف مهام الخلفية. يبقى VLC وADM وDownloader مستثناة.</string>
 </resources>
