@@ -56,12 +56,7 @@ Click **Settings** for the TV's own settings. Hold OK on it for its menu:
 - **Native settings**, where the TV ships a settings app of its own beside Android's - Xiaomi China,
   TCL/FFALCON and Fire OS are in `settings_fallback_components` - because that app holds pages
   Android's has no row for, such as Xiaomi's Account & Security with the ADB switch.
-- **App Manager**: inspect user apps and protected system apps, request background closure,
-  see available storage statistics and permissions, export a single APK, or open the system uninstall confirmation.
-  Force stop, clear data, enable/disable and permission changes display manual ADB commands, not automatic execution.
-  Cache-only clearing needs a native app info page; it is unavailable on NIKAI firmware without that page.
-- **Recent**: apps opened from Home, not a live process list. Close all requests background closure for
-  the displayed recent user apps, excluding VLC, ADM and Downloader; Android may keep services running.
+- **App Manager**: inspect installed user apps, storage statistics and permissions, request background closure or open the system uninstall confirmation. The list refreshes on entry and return. Close all excludes VLC, ADM, Downloader and protected system apps. Force stop, clear data and permission changes display manual ADB commands rather than execute them. Install unknown apps is offered only for eligible apps declaring the installer permission; the native settings page is preferred where available. Cache-only clearing needs a native app info page; Android may keep services running.
 - **Module cards**, with `module_cards`.
 - **Edit dock**, with `dock_row`.
 - **Reorder apps**: OK picks an app up, the arrows move it, Back places it, and Back again finishes.
