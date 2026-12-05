@@ -13,7 +13,6 @@ import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.util.Log;
-import android.media.AudioManager;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
@@ -30,7 +29,6 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.text.format.Formatter;
 import android.view.View;
-import android.view.KeyEvent;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -53,7 +51,6 @@ public final class AppManagerActivity extends Activity {
     private EditText search;
     private TextView heading;
     private Button bulk;
-    private LinearLayout mediaFallback;
     private final Button[] tabs = new Button[4];
     private int mode;
     private String exportPackage;
@@ -86,12 +83,6 @@ public final class AppManagerActivity extends Activity {
         bulk = button(bar, R.string.am_close_all, this::closeAll);
         button(bar, R.string.am_refresh, this::refresh);
         page.addView(bar);
-        mediaFallback = new LinearLayout(this);
-        button(mediaFallback, R.string.am_current_pause, () -> currentMedia(KeyEvent.KEYCODE_MEDIA_PAUSE));
-        button(mediaFallback, R.string.am_current_play, () -> currentMedia(KeyEvent.KEYCODE_MEDIA_PLAY));
-        button(mediaFallback, R.string.am_current_stop, () -> currentMedia(KeyEvent.KEYCODE_MEDIA_STOP));
-        mediaFallback.setVisibility(View.GONE);
-        page.addView(mediaFallback);
         search = new EditText(this);
         search.setSingleLine(true);
         search.setTextColor(0xffffffff);
@@ -126,18 +117,6 @@ public final class AppManagerActivity extends Activity {
         super.onStop();
         // Leaving the manager locks it again; allow an explicitly requested APK save to return.
         if (exportPackage == null) finish();
-    }
-
-    private void currentMedia(int key) {
-        if (!unlocked || mode != 3) return;
-        try {
-            AudioManager audio = getSystemService(AudioManager.class);
-            if (audio == null) { toast(R.string.am_unavailable); return; }
-            // Android routes this to the current media-key receiver, not a chosen package.
-            audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
-            audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
-            toast(R.string.am_media_requested);
-        } catch (RuntimeException e) { toast(R.string.am_unavailable); }
     }
 
     private boolean readSessions() {
@@ -262,8 +241,7 @@ public final class AppManagerActivity extends Activity {
     private void refresh() {
         if (list == null || !unlocked) return;
         boolean mediaReady = mode != 3 || readSessions();
-        mediaFallback.setVisibility(mode == 3 && !mediaReady ? View.VISIBLE : View.GONE);
-        heading.setText(mode == 3 ? (mediaReady ? R.string.am_media_hint : R.string.am_media_fallback)
+        heading.setText(mode == 3 ? (mediaReady ? R.string.am_media_hint : R.string.am_media_access)
                 : mode == 1 ? R.string.am_recent_hint : mode == 2 ? R.string.am_system_hint : R.string.am_title);
         for (int i = 0; i < tabs.length; i++) tabs[i].setSelected(i == mode);
         bulk.setVisibility(mode == 1 ? View.VISIBLE : View.GONE);
