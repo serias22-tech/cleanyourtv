@@ -61,10 +61,6 @@ public final class AppManagerActivity extends Activity {
             ApplicationInfo app = lookup(pkg);
             if (app == null || !manageable(app)) { finish(); return; }
             heading.setText(label(app));
-            TextView subtitle = new TextView(this);
-            subtitle.setText(pkg);
-            subtitle.setTextColor(0xffc5d5ef);
-            page.addView(subtitle);
             ListView actions = new ListView(this);
             styleList(actions);
             page.addView(actions, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -169,7 +165,7 @@ public final class AppManagerActivity extends Activity {
             if (manageable(a)) visible.add(a);
         visible.sort(Comparator.comparing(this::label, String.CASE_INSENSITIVE_ORDER));
         List<String> rows = new ArrayList<>();
-        for (ApplicationInfo a : visible) rows.add(label(a) + (a.enabled ? "" : " [off]") + "   •   " + a.packageName);
+        for (ApplicationInfo a : visible) rows.add(label(a));
         list.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, rows) {
             @Override public View getView(int p, View v, android.view.ViewGroup parent) {
                 TextView t = (TextView) super.getView(p, v, parent);
