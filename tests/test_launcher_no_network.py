@@ -60,6 +60,8 @@ SHIPPED = {
     "android.permission.REQUEST_DELETE_PACKAGES",
     # Optional user-authorized storage statistics, no network access.
     "android.permission.PACKAGE_USAGE_STATS",
+    # Opt-in NIKAI Android 9 cold-boot Home receiver; no background service or network.
+    "android.permission.RECEIVE_BOOT_COMPLETED",
 }
 
 # The shapes a network connection is opened with, in plain Java and in the libraries that wrap it. A
