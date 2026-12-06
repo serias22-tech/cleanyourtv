@@ -18,7 +18,7 @@ public final class NikaiBootReceiver extends BroadcastReceiver {
     private static final String TAG = "NikaiBoot";
     private static final String OPEN_HOME = "com.gathin.tvhome.action.NIKAI_BOOT_HOME";
     private static final String DUE = "due_elapsed";
-    private static final long DELAY_MS = 12_000L;
+    private static final long DELAY_MS = 5_000L;
     private static final long MAX_LATE_MS = 15_000L;
 
     @Override
