@@ -22,7 +22,7 @@
     <string name="am_force">Force stop</string>
     <string name="am_force_confirm">Stop this app and its background work?</string>
     <string name="am_cache">Clear cache</string>
-    <string name="am_cache_limit">This firmware has no native app info page. Per-app cache clearing is not available to an ordinary app on Android 9. Clear data is NOT a cache-only substitute.</string>
+    <string name="am_cache_limit">This firmware has no native app info page. Per-app cache clearing is not implemented for this firmware. Clear data is NOT a cache-only substitute.</string>
     <string name="am_clear">Clear data</string>
     <string name="am_data_confirm">This permanently deletes app settings, accounts and local data. Continue?</string>
     <string name="am_disable">Disable (ADB)</string>
@@ -58,8 +58,9 @@
     <string name="am_media_pause">Pause media</string>
     <string name="am_media_stop">Stop media</string>
     <string name="am_media_requested">Media command sent; the player decides whether to respond</string>
-    <string name="am_bulk_force">Force stop (ADB)</string>
-    <string name="am_bulk_force_confirm">Show commands for eligible listed apps only? Background work may stop. VLC, ADM and Downloader remain excluded.</string>
+    <string name="am_bulk_force">Force stop</string>
+    <string name="am_force_result">Confirmed stopped: %1$d of %2$d. Check the remaining apps.</string>
+    <string name="am_bulk_force_confirm">Force stop eligible listed apps only? If local permission is unavailable, ADB commands are shown. Background work may stop. VLC, ADM and Downloader remain excluded.</string>
     <string name="am_unknown_install">Install unknown apps</string>
     <string name="am_unknown_install_hint">Allow only trusted apps to install APKs. This TV does not expose the current setting to Home; use the system page or the displayed ADB command.</string>
     <string name="am_allow">Allow</string>

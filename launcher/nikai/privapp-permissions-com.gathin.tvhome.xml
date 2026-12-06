@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NIKAI Android 9 only. Review and verify recovery before deploying to /system/etc/permissions.
+     No automatic installation. Never deploy a debug-signed APK as a privileged app. -->
+<permissions>
+    <privapp-permissions package="com.gathin.tvhome">
+        <permission name="android.permission.FORCE_STOP_PACKAGES" />
+        <permission name="android.permission.PACKAGE_USAGE_STATS" />
+        <deny-permission name="android.permission.WRITE_SECURE_SETTINGS" />
+    </privapp-permissions>
+</permissions>

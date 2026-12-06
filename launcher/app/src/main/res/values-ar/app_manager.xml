@@ -22,7 +22,7 @@
     <string name="am_force">إيقاف إجباري</string>
     <string name="am_force_confirm">إيقاف التطبيق وعمليات الخلفية؟</string>
     <string name="am_cache">مسح الكاش</string>
-    <string name="am_cache_limit">لا توجد صفحة معلومات أصلية. مسح كاش تطبيق آخر غير متاح للتطبيق العادي في أندرويد 9. مسح البيانات ليس بديلًا لمسح الكاش فقط.</string>
+    <string name="am_cache_limit">لا توجد صفحة معلومات أصلية. مسح كاش تطبيق آخر غير مدعوم حاليًا على هذا النظام. مسح البيانات ليس بديلًا لمسح الكاش فقط.</string>
     <string name="am_clear">مسح البيانات</string>
     <string name="am_data_confirm">سيُحذف نهائيًا إعداد التطبيق وحساباته وبياناته المحلية. متابعة؟</string>
     <string name="am_disable">تعطيل (ADB)</string>
@@ -58,8 +58,9 @@
     <string name="am_media_pause">إيقاف مؤقت للوسائط</string>
     <string name="am_media_stop">إيقاف الوسائط</string>
     <string name="am_media_requested">أرسل أمر التحكم؛ يحدد المشغل الاستجابة</string>
-    <string name="am_bulk_force">إيقاف إجباري (ADB)</string>
-    <string name="am_bulk_force_confirm">عرض أوامر التطبيقات المسموح بها في القائمة فقط؟ قد تتوقف مهام الخلفية. يبقى VLC وADM وDownloader مستثناة.</string>
+    <string name="am_bulk_force">إيقاف إجباري</string>
+    <string name="am_force_result">تم تأكيد إيقاف %1$d من %2$d. تحقق من التطبيقات المتبقية.</string>
+    <string name="am_bulk_force_confirm">إيقاف التطبيقات المسموح بها في القائمة فقط؟ عند غياب الصلاحية المحلية ستظهر أوامر ADB. قد تتوقف مهام الخلفية. يبقى VLC وADM وDownloader مستثناة.</string>
     <string name="am_unknown_install">التثبيت من مصادر غير معروفة</string>
     <string name="am_unknown_install_hint">اسمح فقط للتطبيقات الموثوقة بتثبيت ملفات APK. لا يعرض النظام الحالة الحالية للواجهة؛ استخدم صفحة النظام أو أمر ADB المعروض.</string>
     <string name="am_allow">سماح</string>

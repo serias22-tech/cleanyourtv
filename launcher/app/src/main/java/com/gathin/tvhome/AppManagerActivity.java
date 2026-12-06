@@ -222,7 +222,10 @@ public final class AppManagerActivity extends Activity {
                     }
                     if (commands.isEmpty()) { toast(R.string.am_unavailable); return; }
                     confirm(R.string.am_bulk_force, R.string.am_bulk_force_confirm,
-                            () -> copyCommand(String.join("; ", commands)));
+                            () -> {
+                                if (privilegedForceAvailable()) privilegedForce(targets, true);
+                                else copyCommand(String.join("; ", commands));
+                            });
                 })
                 .setPositiveButton(R.string.am_close, (d,w) -> {
             ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
@@ -290,6 +293,10 @@ public final class AppManagerActivity extends Activity {
     private void localAdmin(String pkg, boolean clear) {
         ApplicationInfo current = lookup(pkg);
         if (current == null || !manageable(current)) return;
+        if (!clear && privilegedForceAvailable()) {
+            privilegedForce(java.util.Collections.singletonList(pkg), false);
+            return;
+        }
         if (!ADMIN_BUSY.compareAndSet(false, true)) { toast(R.string.am_admin_busy); return; }
         toast(R.string.am_admin_busy);
         String command = (clear ? "pm clear --user 0 " : "am force-stop --user 0 ") + pkg;
@@ -305,6 +312,57 @@ public final class AppManagerActivity extends Activity {
         }, "nikai-admin").start();
     }
 
+    private boolean privilegedForceAvailable() {
+        return android.os.Build.VERSION.SDK_INT == 28
+                && "com.gathin.tvhome".equals(getPackageName())
+                && (getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                && checkSelfPermission("android.permission.FORCE_STOP_PACKAGES")
+                    == PackageManager.PERMISSION_GRANTED;
+    }
+
+    // Use the platform's own permission-checked SystemApi; no hidden-API policy changes.
+    // No exported entry point, arbitrary commands, root daemon, or automatic stopping.
+    @android.annotation.SuppressLint({"DiscouragedPrivateApi", "PrivateApi"})
+    private void privilegedForce(List<String> targets, boolean group) {
+        if (!privilegedForceAvailable()) { toast(R.string.am_unavailable); return; }
+        if (!ADMIN_BUSY.compareAndSet(false, true)) { toast(R.string.am_admin_busy); return; }
+        toast(R.string.am_admin_busy);
+        final List<String> snapshot = new ArrayList<>(targets);
+        new Thread(() -> {
+            int done = 0;
+            try {
+                ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                if (am != null) {
+                    java.lang.reflect.Method stop = ActivityManager.class.getMethod("forceStopPackage", String.class);
+                    for (String pkg : snapshot) {
+                        try {
+                            ApplicationInfo a = getPackageManager().getApplicationInfo(pkg, 0);
+                            if (!manageable(a) || (group && !AppManagerPolicy.bulkEligible(
+                                    pkg, getPackageName(), system(a)))) continue;
+                            stop.invoke(am, pkg);
+                            ApplicationInfo after = getPackageManager().getApplicationInfo(pkg, 0);
+                            if ((after.flags & ApplicationInfo.FLAG_STOPPED) != 0) done++;
+                        } catch (ReflectiveOperationException | PackageManager.NameNotFoundException | RuntimeException ignored) {
+                            // Do not report success or automatically retry a potentially performed operation.
+                        }
+                    }
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // Vendor API may be inaccessible even with the permission.
+            } finally {
+                final int confirmed = done;
+                ADMIN_BUSY.set(false);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (confirmed == snapshot.size() && confirmed > 0) toast(R.string.am_admin_done);
+                    else Toast.makeText(this, getString(R.string.am_force_result, confirmed, snapshot.size()),
+                            Toast.LENGTH_LONG).show();
+                    refresh();
+                });
+            }
+        }, "nikai-force").start();
+    }
+
     private void launch(Intent i) {
         try { startActivity(i); } catch (RuntimeException e) { toast(R.string.am_unavailable); }
     }
@@ -316,7 +374,7 @@ public final class AppManagerActivity extends Activity {
         String version = "?";
         try { version = getPackageManager().getPackageInfo(pkg, 0).versionName; }
         catch (PackageManager.NameNotFoundException ignored) {}
-        String body = pkg + "\n" + getString(R.string.am_version) + ": " + version + "\nAPK: " + size(apk);
+        String body = getString(R.string.am_version) + ": " + version + "\nAPK: " + size(apk);
         boolean stats = false;
         try {
             StorageStatsManager manager = (StorageStatsManager) getSystemService(STORAGE_STATS_SERVICE);

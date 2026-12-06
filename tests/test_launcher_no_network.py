@@ -54,7 +54,8 @@ SHIPPED = {
     "android.permission.ACCESS_FINE_LOCATION",
     "android.permission.WRITE_SECURE_SETTINGS",
     "yandex.tv.permission.ACCESS_TV_SOURCE",
-    # NIKAI fork app manager: ask Android to close background processes, never force-stop by itself.
+    # NIKAI fork: background close and confirmed user-requested force stop only when OS grants privilege.
+    "android.permission.FORCE_STOP_PACKAGES",
     "android.permission.KILL_BACKGROUND_PROCESSES",
     # Open the system uninstall confirmation (no silent uninstall).
     "android.permission.REQUEST_DELETE_PACKAGES",
