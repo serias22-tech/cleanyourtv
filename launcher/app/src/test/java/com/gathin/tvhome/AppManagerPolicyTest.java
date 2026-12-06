@@ -11,6 +11,23 @@ public class AppManagerPolicyTest {
         assertTrue(AppManagerPolicy.manageable("org.videolan.vlc","com.gathin.tvhome",false));
         assertTrue(AppManagerPolicy.manageable("com.androidx.example","com.gathin.tvhome",false));
     }
+    @Test public void chromeExceptionIsExactAndNonSystem() {
+        String self = "com.gathin.tvhome";
+        assertTrue(AppManagerPolicy.manageable("com.android.chrome", self, false));
+        assertFalse(AppManagerPolicy.manageable("com.android.chrome", self, true));
+        assertFalse(AppManagerPolicy.manageable("com.android.chrome.other", self, false));
+        assertFalse(AppManagerPolicy.manageable("com.android.systemui", self, false));
+    }
+    @Test public void ordinaryLauncherAppsRespectProtectionAndOwnerChoices() {
+        String self = "com.gathin.tvhome", chrome = "com.android.chrome";
+        assertTrue(AppManagerPolicy.autoShow(chrome, self, false, false, false, false));
+        assertTrue(AppManagerPolicy.autoShow("org.example.phone", self, false, false, false, false));
+        assertFalse(AppManagerPolicy.autoShow(chrome, self, true, false, false, false));
+        assertFalse(AppManagerPolicy.autoShow(chrome, self, false, true, false, false));
+        assertFalse(AppManagerPolicy.autoShow(chrome, self, false, false, true, false));
+        assertFalse(AppManagerPolicy.autoShow(chrome, self, false, false, false, true));
+        assertFalse(AppManagerPolicy.autoShow("com.hisilicon.tvui", self, false, false, false, false));
+    }
     @Test public void bulkExcludesPlaybackAndDownloads() {
         for(String p : new String[]{"org.videolan.vlc","com.dv.adm","com.esaba.downloader"})
             assertFalse(AppManagerPolicy.bulkEligible(p,"com.gathin.tvhome",false));
