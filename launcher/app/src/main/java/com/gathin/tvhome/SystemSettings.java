@@ -64,8 +64,15 @@ final class SystemSettings {
     /** The TV's App info page for pkg, or null where the firmware has none (CVTE's settings app, #1202). */
     static Intent appInfo(Context context, String pkg) {
         Intent info = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
-        return context.getPackageManager().resolveActivity(info, PackageManager.MATCH_DEFAULT_ONLY) != null
-                ? info : AppManagerActivity.intent(context, pkg, false);
+        PackageManager pm = context.getPackageManager();
+        try {
+            android.content.pm.ApplicationInfo a = pm.getApplicationInfo(pkg, 0);
+            boolean system = (a.flags & (android.content.pm.ApplicationInfo.FLAG_SYSTEM
+                    | android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
+            if (AppManagerPolicy.manageable(pkg, context.getPackageName(), system))
+                return AppManagerActivity.intent(context, pkg, false);
+        } catch (PackageManager.NameNotFoundException ignored) {}
+        return pm.resolveActivity(info, PackageManager.MATCH_DEFAULT_ONLY) != null ? info : null;
     }
 
     /**

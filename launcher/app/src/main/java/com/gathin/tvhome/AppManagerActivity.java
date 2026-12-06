@@ -38,6 +38,7 @@ public final class AppManagerActivity extends Activity {
     private final List<ApplicationInfo> visible = new ArrayList<>();
     private ListView list;
     private Button bulk;
+    private static final java.util.concurrent.atomic.AtomicBoolean ADMIN_BUSY = new java.util.concurrent.atomic.AtomicBoolean();
 
     static Intent intent(Context ctx, String pkg, boolean recent) {
         return new Intent(ctx, AppManagerActivity.class).putExtra("pkg", pkg);
@@ -51,10 +52,27 @@ public final class AppManagerActivity extends Activity {
         page.setPadding(pad, pad, pad, pad);
         page.setBackgroundColor(0xff152033);
         TextView heading = new TextView(this);
+        String pkg = getIntent().getStringExtra("pkg");
         heading.setText(R.string.am_title);
         heading.setTextColor(0xffffffff);
         heading.setTextSize(20);
         page.addView(heading);
+        if (pkg != null) {
+            ApplicationInfo app = lookup(pkg);
+            if (app == null || !manageable(app)) { finish(); return; }
+            heading.setText(label(app));
+            TextView subtitle = new TextView(this);
+            subtitle.setText(pkg);
+            subtitle.setTextColor(0xffc5d5ef);
+            page.addView(subtitle);
+            ListView actions = new ListView(this);
+            styleList(actions);
+            page.addView(actions, new LinearLayout.LayoutParams(-1, 0, 1));
+            setContentView(page);
+            details(pkg, actions);
+            actions.requestFocus();
+            return;
+        }
         LinearLayout bar = new LinearLayout(this);
         bulk = button(bar, R.string.am_close_all, () -> { refresh(); closeAll(); });
         page.addView(bar);
@@ -67,8 +85,6 @@ public final class AppManagerActivity extends Activity {
         });
         refresh();
         if (!visible.isEmpty()) list.requestFocus(); else bulk.requestFocus();
-        String pkg = getIntent().getStringExtra("pkg");
-        if (state == null && pkg != null) details(pkg);
     }
 
     @Override protected void onResume() {
@@ -227,7 +243,8 @@ public final class AppManagerActivity extends Activity {
     private void add(List<String> names, List<Runnable> actions, int label, Runnable action) {
         names.add(getString(label)); actions.add(action);
     }
-    private void details(String pkg) {
+    private void details(String pkg) { details(pkg, null); }
+    private void details(String pkg, ListView direct) {
         ApplicationInfo a = lookup(pkg);
         if (a == null || !manageable(a)) return;
         List<String> names = new ArrayList<>();
@@ -245,21 +262,53 @@ public final class AppManagerActivity extends Activity {
         if (manageable(a)) {
             add(names, actions, R.string.am_close, () -> closeBackground(pkg));
             add(names, actions, R.string.am_force, () -> confirm(R.string.am_force, R.string.am_force_confirm,
-                    () -> copyCommand("am force-stop --user 0 " + pkg)));
+                    () -> localAdmin(pkg, false)));
             add(names, actions, R.string.am_cache, () -> {
                 if (nativeInfo.resolveActivity(getPackageManager()) != null) launch(nativeInfo);
                 else managerDialog().setMessage(R.string.am_cache_limit)
                         .setPositiveButton(android.R.string.ok, null).show();
             });
             add(names, actions, R.string.am_clear, () -> confirm(R.string.am_clear, R.string.am_data_confirm,
-                    () -> copyCommand("pm clear --user 0 " + pkg)));
+                    () -> localAdmin(pkg, true)));
             add(names, actions, R.string.am_remove, () -> confirm(R.string.am_remove, R.string.am_remove_confirm,
                     () -> launch(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg)))));
+        }
+        if (direct != null) {
+            direct.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names) {
+                @Override public View getView(int p, View v, android.view.ViewGroup parent) {
+                    TextView t = (TextView) super.getView(p, v, parent);
+                    t.setTextColor(0xffffffff); t.setTextSize(17); return t;
+                }
+            });
+            direct.setOnItemClickListener((parent, view, pos, id) -> {
+                ApplicationInfo current = lookup(pkg);
+                if (current != null && manageable(current)) actions.get(pos).run();
+            });
+            return;
         }
         managerDialog().setTitle(label(a) + (manageable(a) ? "" : " • " + getString(R.string.am_protected)))
                 .setItems(names.toArray(new String[0]), (d, which) -> actions.get(which).run())
                 .setNegativeButton(android.R.string.cancel, null).show();
     }
+    // Only explicit, confirmed single-app operations. No background root service or arbitrary command input.
+    private void localAdmin(String pkg, boolean clear) {
+        ApplicationInfo current = lookup(pkg);
+        if (current == null || !manageable(current)) return;
+        if (!ADMIN_BUSY.compareAndSet(false, true)) { toast(R.string.am_admin_busy); return; }
+        toast(R.string.am_admin_busy);
+        String command = (clear ? "pm clear --user 0 " : "am force-stop --user 0 ") + pkg;
+        new Thread(() -> {
+            int result = NikaiLocalAdmin.execute(pkg, clear);
+            ADMIN_BUSY.set(false);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (result == NikaiLocalAdmin.OK) { toast(R.string.am_admin_done); refresh(); }
+                else if (result == NikaiLocalAdmin.NO_ROOT) copyCommand(command);
+                else toast(R.string.am_admin_unconfirmed);
+            });
+        }, "nikai-admin").start();
+    }
+
     private void launch(Intent i) {
         try { startActivity(i); } catch (RuntimeException e) { toast(R.string.am_unavailable); }
     }
