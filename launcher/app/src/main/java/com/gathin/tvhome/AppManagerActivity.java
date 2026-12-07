@@ -224,6 +224,7 @@ public final class AppManagerActivity extends Activity {
                     confirm(R.string.am_bulk_force, R.string.am_bulk_force_confirm,
                             () -> {
                                 if (privilegedForceAvailable()) privilegedForce(targets, true);
+                                else if (localAdbEligible()) localForceAll(targets);
                                 else copyCommand(String.join("; ", commands));
                             });
                 })
@@ -301,15 +302,70 @@ public final class AppManagerActivity extends Activity {
         toast(R.string.am_admin_busy);
         String command = (clear ? "pm clear --user 0 " : "am force-stop --user 0 ") + pkg;
         new Thread(() -> {
-            int result = NikaiLocalAdmin.execute(pkg, clear);
+            int result = NikaiLocalAdmin.execute(pkg, clear, localAdbEligible());
+            if (result == NikaiLocalAdmin.OK && !clear && !isStopped(pkg)) result = NikaiLocalAdmin.UNKNOWN;
+            final int confirmed = result;
             ADMIN_BUSY.set(false);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (result == NikaiLocalAdmin.OK) { toast(R.string.am_admin_done); refresh(); }
-                else if (result == NikaiLocalAdmin.NO_ROOT) copyCommand(command);
+                if (confirmed == NikaiLocalAdmin.OK) { toast(R.string.am_admin_done); refresh(); }
+                else if (confirmed == NikaiLocalAdmin.NO_ROOT) copyCommand(command);
                 else toast(R.string.am_admin_unconfirmed);
             });
         }, "nikai-admin").start();
+    }
+
+    private boolean localAdbEligible() {
+        return android.os.Build.VERSION.SDK_INT == 28
+                && "com.gathin.tvhome".equals(getPackageName())
+                && "Hi3751V560".equalsIgnoreCase(android.os.Build.DEVICE);
+    }
+
+    private boolean isStopped(String pkg) {
+        for (int i = 0; i < 4; i++) {
+            try {
+                ApplicationInfo after = getPackageManager().getApplicationInfo(pkg, 0);
+                if ((after.flags & ApplicationInfo.FLAG_STOPPED) != 0) return true;
+                if (i < 3) Thread.sleep(150);
+            } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+                return false;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private void localForceAll(List<String> targets) {
+        if (!localAdbEligible()) { toast(R.string.am_unavailable); return; }
+        if (!ADMIN_BUSY.compareAndSet(false, true)) { toast(R.string.am_admin_busy); return; }
+        toast(R.string.am_admin_busy);
+        final List<String> snapshot = new ArrayList<>(targets);
+        new Thread(() -> {
+            int done = 0;
+            try {
+                for (String pkg : snapshot) {
+                    ApplicationInfo app;
+                    try { app = getPackageManager().getApplicationInfo(pkg, 0); }
+                    catch (PackageManager.NameNotFoundException | RuntimeException e) { continue; }
+                    if (!AppManagerPolicy.bulkEligible(pkg, getPackageName(), system(app))) continue;
+                    int result = NikaiLocalAdmin.execute(pkg, false, true);
+                    if (result != NikaiLocalAdmin.OK) break;
+                    if (isStopped(pkg)) done++;
+                }
+            } finally {
+                final int confirmed = done;
+                ADMIN_BUSY.set(false);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (confirmed == snapshot.size() && confirmed > 0) toast(R.string.am_admin_done);
+                    else Toast.makeText(this, getString(R.string.am_force_result, confirmed, snapshot.size()),
+                            Toast.LENGTH_LONG).show();
+                    refresh();
+                });
+            }
+        }, "nikai-local-force").start();
     }
 
     private boolean privilegedForceAvailable() {

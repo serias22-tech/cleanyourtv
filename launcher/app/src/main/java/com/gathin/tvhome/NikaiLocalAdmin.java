@@ -5,7 +5,7 @@ import java.io.InputStreamReader;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
-/** Optional local su, only on firmware that already authorizes this app. Fail closed. */
+/** Explicit NIKAI local administration. No external command entry point. */
 final class NikaiLocalAdmin {
     static final int OK = 0, NO_ROOT = 1, UNKNOWN = 2;
     private NikaiLocalAdmin() {}
@@ -20,7 +20,27 @@ final class NikaiLocalAdmin {
                 + action + " && echo NIKAI_DONE";
     }
 
-    static int execute(String pkg, boolean clear) {
+    static int execute(String pkg, boolean clear, boolean localAdb) {
+        if (localAdb) {
+            try {
+                String output = NikaiLocalAdb.run(script(pkg, clear));
+                boolean root = false, done = false;
+                for (String line : output.split("\\r?\\n")) {
+                    if ("NIKAI_ROOT".equals(line.trim())) root = true;
+                    if ("NIKAI_DONE".equals(line.trim())) done = true;
+                }
+                return root && done ? OK : root ? UNKNOWN : NO_ROOT;
+            } catch (NikaiLocalAdb.AuthRequired e) {
+                return NO_ROOT;
+            } catch (IOException | RuntimeException e) {
+                // Never retry a possibly executed command automatically.
+                return UNKNOWN;
+            }
+        }
+        return executeSu(pkg, clear);
+    }
+
+    private static int executeSu(String pkg, boolean clear) {
         java.lang.Process process = null;
         try {
             String cmd = script(pkg, clear);
