@@ -3750,6 +3750,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /** The header opens launcher settings directly; hold OK keeps the extra home actions available. */
+    private void showHiddenApps() {
+        List<String> packages = new ArrayList<>(LibraryApps.loadRemoved(this));
+        java.util.Collections.sort(packages);
+        if (packages.isEmpty()) {
+            Toast.makeText(this, R.string.am_no_hidden, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<String> labels = new ArrayList<>();
+        for (String pkg : packages) {
+            try {
+                labels.add(String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg,0))));
+            } catch (PackageManager.NameNotFoundException e) { labels.add(pkg); }
+        }
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.am_hidden_apps)
+            .setItems(labels.toArray(new String[0]),(dialog,index)->{
+                if (LibraryApps.save(this,packages.get(index),true)) reloadApps(false);
+                else Toast.makeText(this,R.string.library_save_failed,Toast.LENGTH_LONG).show();
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+
     private void showSettingsMenu() {
         View anchor = findViewById(R.id.btnSettings);
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
@@ -3767,7 +3787,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             });
         }
         addSettingsMenuRow(rows, popup, R.string.am_title, () -> startActivity(AppManagerActivity.intent(this, null, false)));
-        if (moduleCards) addSettingsMenuRow(rows, popup, R.string.module_cards, this::showModuleCards);
+        addSettingsMenuRow(rows, popup, R.string.am_hidden_apps, this::showHiddenApps);
         if (dockRow) addSettingsMenuRow(rows, popup, R.string.dock_edit, this::startDockEdit);
         addSettingsMenuRow(rows, popup, R.string.reorder, this::toggleReorder);
         // A launcher may not restart the TV itself; the Home key helper can open the system power menu instead.
@@ -3897,7 +3917,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             pickUp(at);
             Toast.makeText(this, R.string.reorder_hint, Toast.LENGTH_LONG).show();
         });
-        if (appLibraryEnabled) addSettingsMenuRow(rows, popup, R.string.library_remove_shortcut, () -> {
+        addSettingsMenuRow(rows, popup, R.string.am_hide_home, () -> {
             if (LibraryApps.save(this, pkg, false)) reloadApps(false);
             else Toast.makeText(this, R.string.library_save_failed, Toast.LENGTH_LONG).show();
         });

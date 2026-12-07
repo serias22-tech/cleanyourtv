@@ -30,13 +30,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /** TV-friendly app catalogue, with honest ADB fallbacks for privileged actions on stock Android 9. */
 public final class AppManagerActivity extends Activity {
-    private final List<ApplicationInfo> visible = new ArrayList<>();
-    private ListView list;
+    private TextView ramText, storageText;
+    private android.widget.ProgressBar ramBar, storageBar;
     private Button bulk;
     private static final java.util.concurrent.atomic.AtomicBoolean ADMIN_BUSY = new java.util.concurrent.atomic.AtomicBoolean();
 
@@ -69,23 +68,36 @@ public final class AppManagerActivity extends Activity {
             actions.requestFocus();
             return;
         }
+        ramText = metric(page);
+        ramBar = meter(page);
+        storageText = metric(page);
+        storageBar = meter(page);
         LinearLayout bar = new LinearLayout(this);
-        bulk = button(bar, R.string.am_close_all, () -> { refresh(); closeAll(); });
+        bulk = button(bar, R.string.am_close_all, this::closeAll);
+        button(bar, R.string.am_cache_all, this::clearAllCache);
         page.addView(bar);
-        list = new ListView(this);
-        styleList(list);
-        page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
-        list.setOnItemClickListener((parent, view, position, id) -> {
-            if (position < visible.size()) details(visible.get(position).packageName);
-        });
         refresh();
-        if (!visible.isEmpty()) list.requestFocus(); else bulk.requestFocus();
+        bulk.requestFocus();
     }
 
     @Override protected void onResume() {
         super.onResume();
-        if (list != null) refresh();
+        refresh();
+    }
+
+    private TextView metric(LinearLayout page) {
+        TextView t = new TextView(this);
+        t.setTextColor(0xffffffff); t.setTextSize(18);
+        t.setPadding(0, dp(12), 0, dp(4));
+        page.addView(t);
+        return t;
+    }
+    private android.widget.ProgressBar meter(LinearLayout page) {
+        android.widget.ProgressBar p = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        p.setMax(100);
+        page.addView(p, new LinearLayout.LayoutParams(-1, dp(12)));
+        return p;
     }
 
     private int dp(int value) {
@@ -157,26 +169,26 @@ public final class AppManagerActivity extends Activity {
     }
     private String label(ApplicationInfo a) { return String.valueOf(a.loadLabel(getPackageManager())); }
     private void refresh() {
-        if (list == null) return;
-        int position = list.getSelectedItemPosition();
-        String previous = position >= 0 && position < visible.size() ? visible.get(position).packageName : null;
-        visible.clear();
-        for (ApplicationInfo a : getPackageManager().getInstalledApplications(0))
-            if (manageable(a)) visible.add(a);
-        visible.sort(Comparator.comparing(this::label, String.CASE_INSENSITIVE_ORDER));
-        List<String> rows = new ArrayList<>();
-        for (ApplicationInfo a : visible) rows.add(label(a));
-        list.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, rows) {
-            @Override public View getView(int p, View v, android.view.ViewGroup parent) {
-                TextView t = (TextView) super.getView(p, v, parent);
-                t.setTextColor(0xffffffff); t.setTextSize(17); return t;
-            }
-        });
-        if (previous != null) {
-            for (int i = 0; i < visible.size(); i++) {
-                if (previous.equals(visible.get(i).packageName)) { list.setSelection(i); break; }
-            }
+        if (ramText == null) return;
+        ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        if (am != null) {
+            ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+            am.getMemoryInfo(m);
+            long used = Math.max(0, m.totalMem - m.availMem);
+            ramText.setText(getString(R.string.am_ram, size(used), size(m.totalMem), size(m.availMem)));
+            ramBar.setProgress(m.totalMem > 0 ? (int)(100.0 * used / m.totalMem) : 0);
         }
+        android.os.StatFs fs = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
+        long total = fs.getTotalBytes(), avail = fs.getAvailableBytes(), used = Math.max(0,total-avail);
+        storageText.setText(getString(R.string.am_storage, size(used), size(total), size(avail)));
+        storageBar.setProgress(total > 0 ? (int)(100.0 * used / total) : 0);
+    }
+    private List<String> bulkTargets() {
+        List<String> targets = new ArrayList<>();
+        for (ApplicationInfo app : getPackageManager().getInstalledApplications(0))
+            if (AppManagerPolicy.bulkEligible(app.packageName, getPackageName(), system(app))) targets.add(app.packageName);
+        java.util.Collections.sort(targets);
+        return targets;
     }
     private void toast(int res) { Toast.makeText(this, res, Toast.LENGTH_LONG).show(); }
     private void confirm(int title, int message, Runnable action) {
@@ -196,49 +208,46 @@ public final class AppManagerActivity extends Activity {
         try { return getPackageManager().getApplicationInfo(pkg, 0); }
         catch (PackageManager.NameNotFoundException e) { toast(R.string.am_unavailable); return null; }
     }
-    private void closeBackground(String pkg) {
-        ApplicationInfo a = lookup(pkg);
-        if (a == null || !manageable(a)) return;
-        try {
-            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-            if (am == null) { toast(R.string.am_unavailable); return; }
-            am.killBackgroundProcesses(pkg);
-            toast(R.string.am_close_requested);
-        } catch (RuntimeException e) { toast(R.string.am_unavailable); }
-    }
     private void closeAll() {
-        final List<String> targets = new ArrayList<>();
-        for (ApplicationInfo a : visible)
-            if (AppManagerPolicy.bulkEligible(a.packageName, getPackageName(), system(a))) targets.add(a.packageName);
+        List<String> targets = bulkTargets();
         if (targets.isEmpty()) { toast(R.string.am_unavailable); return; }
-        managerDialog().setTitle(R.string.am_close_all).setMessage(R.string.am_bulk_confirm)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton(R.string.am_bulk_force, (d,w) -> {
-                    List<String> commands = new ArrayList<>();
-                    for (String pkg : targets) {
-                        ApplicationInfo a = lookup(pkg);
-                        if (a != null && AppManagerPolicy.bulkEligible(pkg, getPackageName(), system(a)))
-                            commands.add("am force-stop --user 0 " + pkg);
-                    }
-                    if (commands.isEmpty()) { toast(R.string.am_unavailable); return; }
-                    confirm(R.string.am_bulk_force, R.string.am_bulk_force_confirm,
-                            () -> {
-                                if (privilegedForceAvailable()) privilegedForce(targets, true);
-                                else if (localAdbEligible()) localForceAll(targets);
-                                else copyCommand(String.join("; ", commands));
-                            });
-                })
-                .setPositiveButton(R.string.am_close, (d,w) -> {
-            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-            if (am == null) { toast(R.string.am_unavailable); return; }
+        confirm(R.string.am_close_all, R.string.am_bulk_confirm, () -> {
+            if (privilegedForceAvailable()) privilegedForce(targets, true);
+            else if (localAdbEligible()) localForceAll(targets);
+            else toast(R.string.am_unavailable);
+        });
+    }
+    private void clearAllCache() {
+        List<String> targets = bulkTargets();
+        if (targets.isEmpty() || !localAdbEligible()) { toast(R.string.am_unavailable); return; }
+        confirm(R.string.am_cache_all, R.string.am_cache_all_confirm, () -> localCache(targets, true));
+    }
+    private void localCache(List<String> targets, boolean group) {
+        if (!localAdbEligible()) { toast(R.string.am_unavailable); return; }
+        if (!ADMIN_BUSY.compareAndSet(false, true)) { toast(R.string.am_admin_busy); return; }
+        toast(R.string.am_admin_busy);
+        new Thread(() -> {
+            int done=0;
             try {
-                for (String pkg : targets) {
-                    ApplicationInfo a = lookup(pkg);
-                    if (a != null && AppManagerPolicy.bulkEligible(pkg, getPackageName(), system(a))) am.killBackgroundProcesses(pkg);
+                for(String pkg:targets) {
+                    ApplicationInfo app;
+                    try { app=getPackageManager().getApplicationInfo(pkg,0); }
+                    catch(PackageManager.NameNotFoundException | RuntimeException e) { continue; }
+                    if (!manageable(app) || (group && !AppManagerPolicy.bulkEligible(pkg,getPackageName(),system(app)))) continue;
+                    if (NikaiLocalAdmin.cache(pkg,app.uid)==NikaiLocalAdmin.OK) done++;
+                    else break;
                 }
-                toast(R.string.am_close_requested);
-            } catch (RuntimeException e) { toast(R.string.am_unavailable); }
-        }).show();
+            } finally {
+                int count=done;
+                ADMIN_BUSY.set(false);
+                runOnUiThread(() -> {
+                    if(isFinishing() || isDestroyed()) return;
+                    if(count==targets.size() && count>0) toast(R.string.am_admin_done);
+                    else Toast.makeText(this,getString(R.string.am_cache_result,count,targets.size()),Toast.LENGTH_LONG).show();
+                    refresh();
+                });
+            }
+        },"nikai-cache").start();
     }
     private void add(List<String> names, List<Runnable> actions, int label, Runnable action) {
         names.add(getString(label)); actions.add(action);
@@ -260,13 +269,13 @@ public final class AppManagerActivity extends Activity {
         Intent nativeInfo = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
         add(names, actions, R.string.am_permissions, () -> permissions(a));
         if (manageable(a)) {
-            add(names, actions, R.string.am_close, () -> closeBackground(pkg));
             add(names, actions, R.string.am_force, () -> confirm(R.string.am_force, R.string.am_force_confirm,
                     () -> localAdmin(pkg, false)));
             add(names, actions, R.string.am_cache, () -> {
-                if (nativeInfo.resolveActivity(getPackageManager()) != null) launch(nativeInfo);
-                else managerDialog().setMessage(R.string.am_cache_limit)
-                        .setPositiveButton(android.R.string.ok, null).show();
+                if (localAdbEligible()) confirm(R.string.am_cache,R.string.am_cache_confirm,
+                    () -> localCache(java.util.Collections.singletonList(pkg),false));
+                else if (nativeInfo.resolveActivity(getPackageManager()) != null) launch(nativeInfo);
+                else toast(R.string.am_unavailable);
             });
             add(names, actions, R.string.am_clear, () -> confirm(R.string.am_clear, R.string.am_data_confirm,
                     () -> localAdmin(pkg, true)));
@@ -470,13 +479,14 @@ public final class AppManagerActivity extends Activity {
                     catch (PackageManager.NameNotFoundException ignored) { continue; }
                     if ((pi.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE) != PermissionInfo.PROTECTION_DANGEROUS) continue;
                     boolean granted = (p.requestedPermissionsFlags[i] & PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0;
-                    rows.add((granted ? "✓ " : "— ") + perm);
+                    CharSequence permLabel=pi.loadLabel(getPackageManager());
+                    rows.add((granted ? "✓ " : "— ") + permLabel);
                     actions.add(() -> {
                         if (current.targetSdkVersion < 23) { toast(R.string.am_permission_limit); return; }
                         boolean nowGranted = getPackageManager().checkPermission(perm, current.packageName)
                                 == PackageManager.PERMISSION_GRANTED;
                         confirm(nowGranted ? R.string.am_revoke : R.string.am_grant, R.string.am_permission_confirm,
-                                () -> copyCommand("pm " + (nowGranted ? "revoke" : "grant") + " --user 0 " + current.packageName + " " + perm));
+                                () -> changePermission(current.packageName,perm,!nowGranted));
                     });
                 }
             }
@@ -486,15 +496,63 @@ public final class AppManagerActivity extends Activity {
         } catch (PackageManager.NameNotFoundException e) { toast(R.string.am_unavailable); }
     }
 
-    private void unknownInstall(ApplicationInfo app) {
-        ApplicationInfo current = lookup(app.packageName);
-        if (current == null || !manageable(current)) return;
-        Intent page = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + current.packageName));
-        if (page.resolveActivity(getPackageManager()) != null) { launch(page); return; }
-        String prefix = "appops set --user 0 " + current.packageName + " REQUEST_INSTALL_PACKAGES ";
-        managerDialog().setTitle(R.string.am_unknown_install).setMessage(R.string.am_unknown_install_hint)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton(R.string.am_deny, (d,w) -> copyCommand(prefix + "deny"))
-                .setPositiveButton(R.string.am_allow, (d,w) -> copyCommand(prefix + "allow")).show();
+    private void changePermission(String pkg,String perm,boolean grant) {
+        ApplicationInfo app=lookup(pkg);
+        if(app==null || !manageable(app) || app.targetSdkVersion<23 || !localAdbEligible()) {toast(R.string.am_unavailable);return;}
+        try {
+            PackageInfo p=getPackageManager().getPackageInfo(pkg,PackageManager.GET_PERMISSIONS);
+            PermissionInfo pi=getPackageManager().getPermissionInfo(perm,0);
+            if(p.requestedPermissions==null || !java.util.Arrays.asList(p.requestedPermissions).contains(perm)
+                || (pi.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE)!=PermissionInfo.PROTECTION_DANGEROUS) {
+                toast(R.string.am_permission_limit); return;
+            }
+        } catch(PackageManager.NameNotFoundException e){toast(R.string.am_unavailable);return;}
+        if(!ADMIN_BUSY.compareAndSet(false,true)){toast(R.string.am_admin_busy);return;}
+        new Thread(() -> {
+            boolean ok=false;
+            try {
+                ok=NikaiLocalAdmin.permission(pkg,perm,grant)==NikaiLocalAdmin.OK
+                    && (getPackageManager().checkPermission(perm,pkg)==PackageManager.PERMISSION_GRANTED)==grant;
+            } finally {
+                boolean confirmed=ok;
+                ADMIN_BUSY.set(false);
+                runOnUiThread(() -> {
+                    if(isFinishing()||isDestroyed())return;
+                    toast(confirmed?R.string.am_admin_done:R.string.am_admin_unconfirmed);
+                    ApplicationInfo updated=lookup(pkg); if(updated!=null) permissions(updated);
+                });
+            }
+        },"nikai-permission").start();
     }
+    private void unknownInstall(ApplicationInfo app) {
+        ApplicationInfo current=lookup(app.packageName);
+        if(current==null || !manageable(current))return;
+        if(!localAdbEligible()) {
+            Intent page=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+current.packageName));
+            if(page.resolveActivity(getPackageManager())!=null)launch(page);else toast(R.string.am_unavailable);
+            return;
+        }
+        managerDialog().setTitle(R.string.am_unknown_install).setMessage(R.string.am_unknown_install_hint)
+            .setNegativeButton(android.R.string.cancel,null)
+            .setNeutralButton(R.string.am_deny,(d,w)->setUnknown(current.packageName,false))
+            .setPositiveButton(R.string.am_allow,(d,w)->setUnknown(current.packageName,true)).show();
+    }
+    private void setUnknown(String pkg,boolean allow) {
+        ApplicationInfo app=lookup(pkg);
+        if(app==null || !manageable(app) || app.targetSdkVersion<26 || !localAdbEligible()){toast(R.string.am_unavailable);return;}
+        try {
+            PackageInfo p=getPackageManager().getPackageInfo(pkg,PackageManager.GET_PERMISSIONS);
+            if(p.requestedPermissions==null || !java.util.Arrays.asList(p.requestedPermissions).contains("android.permission.REQUEST_INSTALL_PACKAGES")){toast(R.string.am_permission_limit);return;}
+        }catch(PackageManager.NameNotFoundException e){toast(R.string.am_unavailable);return;}
+        if(!ADMIN_BUSY.compareAndSet(false,true)){toast(R.string.am_admin_busy);return;}
+        new Thread(()->{
+            int result=NikaiLocalAdmin.unknown(pkg,allow);
+            ADMIN_BUSY.set(false);
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed())return;
+                toast(result==NikaiLocalAdmin.OK?R.string.am_admin_done:R.string.am_admin_unconfirmed);
+            });
+        },"nikai-install-permission").start();
+    }
+
 }

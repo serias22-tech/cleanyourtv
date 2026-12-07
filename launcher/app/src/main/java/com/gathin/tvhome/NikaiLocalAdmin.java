@@ -40,6 +40,50 @@ final class NikaiLocalAdmin {
         return executeSu(pkg, clear);
     }
 
+    private static void checkPackage(String pkg) {
+        if (!AppManagerPolicy.manageable(pkg,"com.gathin.tvhome",false)) throw new IllegalArgumentException("Invalid package");
+    }
+    private static int action(String command) {
+        try {
+            String result=NikaiLocalAdb.run("if [ \"$(id -u)\" != 0 ]; then exit 77; fi; echo NIKAI_ROOT; "+command+" && echo NIKAI_DONE");
+            boolean root=false,done=false;
+            for(String line:result.split("\\r?\\n")){
+                if("NIKAI_ROOT".equals(line.trim()))root=true;
+                if("NIKAI_DONE".equals(line.trim()))done=true;
+            }
+            return root&&done?OK:UNKNOWN;
+        }catch(IOException|RuntimeException e){return UNKNOWN;}
+    }
+    static int permission(String pkg,String perm,boolean grant) {
+        checkPackage(pkg);
+        if(perm==null || !perm.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+"))return UNKNOWN;
+        return action("pm "+(grant?"grant":"revoke")+" --user 0 "+pkg+" "+perm);
+    }
+    static int unknown(String pkg,boolean allow) {
+        checkPackage(pkg);
+        String mode=allow?"allow":"deny";
+        return action("appops set --user 0 "+pkg+" REQUEST_INSTALL_PACKAGES "+mode+
+            " && appops get --user 0 "+pkg+" REQUEST_INSTALL_PACKAGES | grep -E '^REQUEST_INSTALL_PACKAGES: "+mode+"([; ]|$)' >/dev/null");
+    }
+    // Only known private cache directories. Never clear data, code_cache or external storage.
+    static String cacheCommand(String pkg,int uid) {
+        checkPackage(pkg);
+        if(uid<10000 || uid>=100000)throw new IllegalArgumentException("Not a user-0 app");
+        return "am force-stop --user 0 "+pkg+" && ("+
+            "for d in /data/user/0/"+pkg+"/cache /data/user_de/0/"+pkg+"/cache; do "+
+            "[ ! -L \"$d\" ] || exit 1; [ -e \"$d\" ] || continue; [ -d \"$d\" ] || exit 1; "+
+            "real=$(readlink -f \"$d\") || exit 1; "+
+            "case \"$real\" in /data/data/"+pkg+"/cache|/data/user/0/"+pkg+"/cache|/data/user_de/0/"+pkg+"/cache) ;; *) exit 1;; esac; "+
+            "[ \"$(stat -c %u \"$real\")\" = "+uid+" ] || exit 1; "+
+            "(cd -P \"$real\" && [ \"$(pwd -P)\" = \"$real\" ] && "+
+            "rm -rf -- ./* ./.[!.]* ./..?* && "+
+            "for f in ./* ./.[!.]* ./..?*; do [ ! -e \"$f\" ] && [ ! -L \"$f\" ] || exit 1; done) || exit 1; "+
+            "done; true)";
+    }
+    static int cache(String pkg,int uid) {
+        try{return action(cacheCommand(pkg,uid));}catch(RuntimeException e){return UNKNOWN;}
+    }
+
     private static int executeSu(String pkg, boolean clear) {
         java.lang.Process process = null;
         try {
