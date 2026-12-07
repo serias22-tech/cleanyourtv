@@ -3788,7 +3788,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         addSettingsMenuRow(rows, popup, R.string.am_title, () -> startActivity(AppManagerActivity.intent(this, null, false)));
         addSettingsMenuRow(rows, popup, R.string.am_hidden_apps, this::showHiddenApps);
-        if (dockRow) addSettingsMenuRow(rows, popup, R.string.dock_edit, this::startDockEdit);
         addSettingsMenuRow(rows, popup, R.string.reorder, this::toggleReorder);
         // A launcher may not restart the TV itself; the Home key helper can open the system power menu instead.
         if (HomeKeyService.canOpenPowerMenu()) addSettingsMenuRow(rows, popup, R.string.power_menu, HomeKeyService::openPowerMenu);
@@ -3904,10 +3903,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
         PopupWindow popup = glassPopup(panel, (int) (200 * density));
-        if (dockRow && position < adapter.movableCount()) {
-            boolean inDock = position < COLUMNS;
-            addSettingsMenuRow(rows, popup, inDock ? R.string.tile_replace_in_dock : R.string.tile_add_to_dock,
-                    () -> startDockEditFor(key, inDock));
+        if (dockRow && position >= COLUMNS && position < adapter.movableCount()) {
+            addSettingsMenuRow(rows, popup, R.string.tile_add_to_dock,
+                    () -> startDockEditFor(key, false));
         }
         if (position < adapter.movableCount()) addSettingsMenuRow(rows, popup, R.string.tile_move, () -> {
             if (!beginReorder()) return;

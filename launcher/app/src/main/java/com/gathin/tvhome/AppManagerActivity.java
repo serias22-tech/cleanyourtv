@@ -463,14 +463,38 @@ public final class AppManagerActivity extends Activity {
         if (current == null || !manageable(current)) return;
         try {
             PackageInfo p = getPackageManager().getPackageInfo(current.packageName, PackageManager.GET_PERMISSIONS);
+            boolean hasInstaller=current.targetSdkVersion>=26 && p.requestedPermissions!=null
+                && java.util.Arrays.asList(p.requestedPermissions).contains("android.permission.REQUEST_INSTALL_PACKAGES");
+            if(hasInstaller && localAdbEligible()) {
+                if(!ADMIN_BUSY.compareAndSet(false,true)){toast(R.string.am_admin_busy);return;}
+                new Thread(()->{
+                    int mode;
+                    try { mode=NikaiLocalAdmin.unknownMode(current.packageName); }
+                    finally { ADMIN_BUSY.set(false); }
+                    final int status=mode;
+                    runOnUiThread(()->{
+                        if(!isFinishing()&&!isDestroyed()) showPermissions(current,status);
+                    });
+                },"nikai-install-status").start();
+            } else showPermissions(current,-1);
+        } catch(PackageManager.NameNotFoundException e){toast(R.string.am_unavailable);}
+    }
+
+    private void showPermissions(ApplicationInfo current,int installMode) {
+        ApplicationInfo updated=lookup(current.packageName);
+        if(updated==null || !manageable(updated))return;
+        try {
+            PackageInfo p = getPackageManager().getPackageInfo(current.packageName, PackageManager.GET_PERMISSIONS);
             List<String> rows = new ArrayList<>();
             List<Runnable> actions = new ArrayList<>();
             if (p.requestedPermissions != null) {
                 for (int i = 0; i < p.requestedPermissions.length; i++) {
                     String perm = p.requestedPermissions[i];
                     if ("android.permission.REQUEST_INSTALL_PACKAGES".equals(perm)) {
-                        if (current.targetSdkVersion >= 26)
-                            add(rows, actions, R.string.am_unknown_install, () -> unknownInstall(current));
+                        if (current.targetSdkVersion >= 26) {
+                            rows.add((installMode==1?"✓ ":installMode==0?"— ":"? ")+getString(R.string.am_unknown_install));
+                            actions.add(()->unknownInstall(current));
+                        }
                         continue;
                     }
                     if (!perm.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+")) continue;
@@ -551,6 +575,7 @@ public final class AppManagerActivity extends Activity {
             runOnUiThread(()->{
                 if(isFinishing()||isDestroyed())return;
                 toast(result==NikaiLocalAdmin.OK?R.string.am_admin_done:R.string.am_admin_unconfirmed);
+                ApplicationInfo updated=lookup(pkg); if(updated!=null) permissions(updated);
             });
         },"nikai-install-permission").start();
     }

@@ -59,6 +59,36 @@ final class NikaiLocalAdmin {
         if(perm==null || !perm.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+"))return UNKNOWN;
         return action("pm "+(grant?"grant":"revoke")+" --user 0 "+pkg+" "+perm);
     }
+    // Read only the requested package's install-source AppOp. Unknown output is not a denial.
+    static int parseUnknownMode(String output) {
+        if (output == null) return -1;
+        boolean done=false, noOps=false;
+        int pkgMode=-1, uidMode=-1;
+        boolean uidSeen=false, pkgSeen=false;
+        for (String raw:output.split("\\r?\\n")) {
+            String line=raw.trim();
+            if ("NIKAI_DONE".equals(line)) { done=true; continue; }
+            if ("No operations.".equals(line) || "No operations".equals(line)) noOps=true;
+            boolean uid=line.startsWith("Uid mode: ");
+            if (uid) line=line.substring("Uid mode: ".length()).trim();
+            if (!line.startsWith("REQUEST_INSTALL_PACKAGES:")) continue;
+            String mode=line.substring("REQUEST_INSTALL_PACKAGES:".length()).trim().split("[;\\s]",2)[0];
+            int value="allow".equals(mode)?1:
+                ("deny".equals(mode)||"ignore".equals(mode)||"default".equals(mode)||"errored".equals(mode))?0:-1;
+            if(uid){uidSeen=true;uidMode=value;}else{pkgSeen=true;pkgMode=value;}
+        }
+        if(!done)return -1;
+        if(uidSeen)return uidMode;
+        if(pkgSeen)return pkgMode;
+        return noOps?0:-1;
+    }
+    static int unknownMode(String pkg) {
+        try {
+            checkPackage(pkg);
+            return parseUnknownMode(NikaiLocalAdb.run("if [ \"$(id -u)\" != 0 ]; then exit 77; fi; "+
+                "appops get --user 0 "+pkg+" REQUEST_INSTALL_PACKAGES && echo NIKAI_DONE"));
+        } catch(IOException|RuntimeException e){return -1;}
+    }
     static int unknown(String pkg,boolean allow) {
         checkPackage(pkg);
         String mode=allow?"allow":"deny";
