@@ -20,9 +20,8 @@ Two things make the gap worth a test rather than a review habit:
   promise is what the project is judged on, so the second half here is the permissions the launcher
   declares at all: the five it ships (`ACCESS_NETWORK_STATE` and `ACCESS_WIFI_STATE` for the pill,
   `ACCESS_FINE_LOCATION` for the Wi-Fi name on Android 10+, `WRITE_SECURE_SETTINGS` for the remote-key
-  helper the install script grants, and YaOS's `ACCESS_TV_SOURCE` for its live TV app). A sixth is a
-  permission an owner's TV will be asked for, so it is a line in this file with its reason, not a
-  silent addition.
+  helper the install script grants, and YaOS's `ACCESS_TV_SOURCE` for its live TV app). The NIKAI fork adds three documented offline app-manager permissions; any further permission
+  must be listed with its reason here, not added silently.
 
 The third part is the code half of the same promise: no Java source in `launcher/` reaches for a
 socket, `java.net`, or a web view. `NET_CAPABILITY_INTERNET` is the one `INTERNET`-shaped name the
@@ -55,6 +54,15 @@ SHIPPED = {
     "android.permission.ACCESS_FINE_LOCATION",
     "android.permission.WRITE_SECURE_SETTINGS",
     "yandex.tv.permission.ACCESS_TV_SOURCE",
+    # NIKAI fork: background close and confirmed user-requested force stop only when OS grants privilege.
+    "android.permission.FORCE_STOP_PACKAGES",
+    "android.permission.KILL_BACKGROUND_PROCESSES",
+    # Open the system uninstall confirmation (no silent uninstall).
+    "android.permission.REQUEST_DELETE_PACKAGES",
+    # Optional user-authorized storage statistics, no network access.
+    "android.permission.PACKAGE_USAGE_STATS",
+    # Opt-in NIKAI Android 9 cold-boot Home receiver; no background service or network.
+    "android.permission.RECEIVE_BOOT_COMPLETED",
 }
 
 # The shapes a network connection is opened with, in plain Java and in the libraries that wrap it. A

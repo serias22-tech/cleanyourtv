@@ -70,10 +70,11 @@ jobs:
         run: |
           size=$(stat -c %s launcher/app/build/outputs/apk/release/app-release.apk)
           echo "release APK: $((size / 1024)) KB"
-          test "$size" -lt 589824 || { echo "APK is over 576 KB; the launcher targets 1 GB TVs, keep it small"; exit 1; }
+          # NIKAI fork: 64 KiB additional budget for the guarded app manager; retain a strict cap.
+          test "$size" -lt 655360 || { echo "APK is over the NIKAI fork 640 KiB cap"; exit 1; }
       - name: Verify APK signature
         run: |
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose launcher/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs launcher/app/build/outputs/apk/release/app-release.apk
       - name: Upload launcher APK
         uses: actions/upload-artifact@v4
         with:
